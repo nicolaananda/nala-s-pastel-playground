@@ -1,4 +1,6 @@
 import pg from 'pg';
+import midtransClient from 'midtrans-client';
+import {productReport} from './product-monthly-report.js';
 import dotenv from 'dotenv';
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -27,8 +29,11 @@ async function main(){
   try{
     await client.query('BEGIN READ ONLY');
     await client.query("SET LOCAL statement_timeout='15s'");
-    const text=await report(client,range);
+    let text=await report(client,range);
+    const orders=(await client.query(`SELECT order_id,created_at AT TIME ZONE 'UTC' AS created_at FROM payment_order_details WHERE created_at < $1::timestamptz AT TIME ZONE 'UTC' AND order_id NOT LIKE 'MEMBER-%' ORDER BY created_at`,[range.end])).rows;
     await client.query('COMMIT');
+    const provider=new midtransClient.Snap({isProduction:process.env.MIDTRANS_IS_PRODUCTION==='true',serverKey:process.env.MIDTRANS_SERVER_KEY});
+    text+=await productReport(orders,id=>provider.transaction.status(id),range);
     if(preview){console.log(text);return;}
     const token=process.env.TELEGRAM_BOT_TOKEN;
     const ids=[...new Set(String(process.env.TELEGRAM_CHAT_ID||'').split(',').map(x=>x.trim()).filter(Boolean))];
@@ -38,7 +43,7 @@ async function main(){
     const file=dir+'/sent.json';
     let state;try{state=JSON.parse(await fs.readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;state={};}
     for(const id of ids){
-      const key=range.start+':'+id;if(state[key])continue;
+      const key='products-v1:'+range.start+':'+id;if(state[key])continue;
       const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,text,parse_mode:'HTML',disable_web_page_preview:true}),signal:AbortSignal.timeout(20000)});
       const body=await response.json();
       if(!response.ok||!body.ok)throw Error(`Telegram delivery failed HTTP ${response.status}`);
