@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {monthRange,report} from './member-monthly-report.js';
+assert.equal(monthRange(new Date('2026-12-31T17:00:00Z')).start,'2026-11-30T17:00:00.000Z');
+assert.equal(monthRange(new Date('2026-12-31T17:00:00Z')).end,'2026-12-31T17:00:00.000Z');
+assert.equal(monthRange(new Date('2024-03-01T01:00:00Z')).start,'2024-01-31T17:00:00.000Z');
+const range=monthRange(new Date('2026-12-10Z'));
+let n=0;
+const message=await report({query:async(sql,args)=>{assert.deepEqual(args,[range.start,range.end]);assert.match(sql,/>= \$1/);assert.match(sql,/< \$2/);return {rows:[[{total:4,members:3,pending:1,expired:1,cancelled:0,failed:0}],[{total:2,amount:'30000',renewal:1}],[{name:'<Paket>',total:2}],[{name:'Kelas',total:2}]][n++]};}},range);
+assert.match(message,/Checkout: 4/);assert.match(message,/Total: Rp 30.000/);assert.match(message,/Pembelian pertama: 1/);assert.match(message,/&lt;Paket&gt;/);
+console.log('Monthly report checks passed');

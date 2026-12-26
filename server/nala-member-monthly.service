@@ -1,0 +1,13 @@
+[Unit]
+Description=Nala Member monthly Telegram report
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/root/work/nala/nala-s-pastel-playground
+ExecStart=/usr/bin/node /root/work/nala/nala-s-pastel-playground/server/member-monthly-report.js
+StateDirectory=nala-member-monthly
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+TimeoutStartSec=120

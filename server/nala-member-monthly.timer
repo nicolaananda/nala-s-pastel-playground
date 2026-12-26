@@ -1,0 +1,8 @@
+[Unit]
+Description=Report previous month on first day at 08:00 WIB
+[Timer]
+OnCalendar=*-*-01 08:00:00 Asia/Jakarta
+Persistent=true
+Unit=nala-member-monthly.service
+[Install]
+WantedBy=timers.target
