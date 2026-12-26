@@ -1,4 +1,4 @@
-export async function productReport(orders,status,range){
+export async function productReport(orders,status,range,summary=false){
   const groups=new Map();let pending=0,expired=0,failed=0,missing=0;
   for(const order of orders){
     let payment;try{payment=await status(order.order_id);}catch(e){if(String(e.httpStatusCode)==='404'){missing++;payment={};}else throw Error('Product payment verification unavailable');}
@@ -17,5 +17,6 @@ export async function productReport(orders,status,range){
       if(date>=range.start&&date<range.end){const amount=Number(payment.gross_amount);if(!Number.isFinite(amount)||amount<0)throw Error('Invalid product payment amount');g.paid++;g.amount+=amount;}
     }
   }
+  if(summary)return {groups:[...groups].map(([name,g])=>({name,...g})),missing};
   return ['','<b>🛍 Produk non-member · verifikasi Midtrans</b>',...Array.from(groups,([name,g])=>`• ${name}: checkout ${g.checkout}, lunas ${g.paid}, Rp ${g.amount.toLocaleString('id-ID')}`),`• Pending: ${pending} · Expired: ${expired} · Batal/gagal: ${failed}`,`• Order tidak ditemukan provider: ${missing}`,'Kategori: GRASP/G60 = Grasp, BOOK = buku, SKET = sketchbook, BELAJAR = kelas satuan.','Cakupan: order tersimpan di Nala. Status non-lunas saat laporan dibuat; order 404 tidak dianggap gagal/lunas.'].join('\n');
 }
